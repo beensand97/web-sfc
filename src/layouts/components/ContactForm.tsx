@@ -2,6 +2,7 @@
 
 import { submitContact, ContactFormData } from "@/lib/strapi/api/contact";
 import { useState } from "react";
+import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import Button from "./Button";
 
 interface ContactFormProps {
@@ -15,6 +16,7 @@ export default function ContactForm({ title, description }: ContactFormProps) {
     type: "success" | "error" | null;
     message: string;
   }>({ type: null, message: "" });
+  const { executeRecaptcha } = useGoogleReCaptcha();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -33,7 +35,15 @@ export default function ContactForm({ title, description }: ContactFormProps) {
     };
 
     try {
-      const result = await submitContact(contactData);
+      let recaptchaToken: string | undefined;
+      if (executeRecaptcha) {
+        try {
+          recaptchaToken = await executeRecaptcha("contact");
+        } catch {
+          // Swallow — backend will reject in production when verification fails.
+        }
+      }
+      const result = await submitContact(contactData, recaptchaToken);
 
       if (result.error) {
         setSubmitStatus({

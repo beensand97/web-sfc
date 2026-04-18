@@ -1,3 +1,4 @@
+import DOMPurify from "isomorphic-dompurify";
 import { slug } from "github-slugger";
 import { marked } from "marked";
 
@@ -6,9 +7,37 @@ export const slugify = (content: string) => {
   return slug(content);
 };
 
-// markdownify
+// Centralised sanitiser config. Allows common markdown output tags but
+// strips scripts, iframes, on* handlers and javascript: URLs.
+const SANITIZE_CONFIG = {
+  ALLOWED_TAGS: [
+    "a", "abbr", "b", "blockquote", "br", "code", "del", "div", "em",
+    "figcaption", "figure", "h1", "h2", "h3", "h4", "h5", "h6", "hr",
+    "i", "img", "ins", "kbd", "li", "mark", "ol", "p", "pre", "q", "s",
+    "small", "span", "strong", "sub", "sup", "table", "tbody", "td",
+    "tfoot", "th", "thead", "tr", "u", "ul",
+  ],
+  ALLOWED_ATTR: [
+    "href", "title", "alt", "src", "class", "id", "target", "rel",
+    "width", "height", "loading",
+  ],
+  ALLOWED_URI_REGEXP:
+    /^(?:(?:https?|mailto|tel|ftp):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
+};
+
+export const sanitize = (html: string): string =>
+  DOMPurify.sanitize(html, SANITIZE_CONFIG);
+
+// markdownify — parses markdown and returns a React-safe dangerouslySetInnerHTML
+// payload. All output is sanitised via DOMPurify, so callers cannot inject
+// <script>, on* handlers or javascript: URLs regardless of the input source
+// (Strapi richtext, static content, etc.).
 export const markdownify = (content: string, div?: boolean) => {
-  return { __html: div ? marked.parse(content) : marked.parseInline(content) };
+  if (!content) return { __html: "" };
+  const rendered = div
+    ? (marked.parse(content) as string)
+    : (marked.parseInline(content) as string);
+  return { __html: sanitize(rendered) };
 };
 
 // humanize

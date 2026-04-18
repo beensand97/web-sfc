@@ -30,23 +30,23 @@ export interface ContactResponse {
     status: number;
     name: string;
     message: string;
-    details?: any;
+    details?: unknown;
   };
 }
 
-// Submit contact form to Strapi
 export async function submitContact(
-  formData: ContactFormData
+  formData: ContactFormData,
+  recaptchaToken?: string
 ): Promise<ContactResponse> {
-  console.log("\n📧 [submitContact] Submitting contact form...");
-  console.log("📦 [Data]", formData);
-
   try {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (recaptchaToken) headers["x-recaptcha-token"] = recaptchaToken;
+
     const response = await fetch(`${STRAPI_URL}/api/contacts`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify({
         data: {
           name: formData.name,
@@ -54,7 +54,7 @@ export async function submitContact(
           title: formData.title,
           description: formData.description,
           email: formData.email,
-          contactStatus: false, // Mặc định chưa liên hệ
+          contactStatus: false,
         },
       }),
     });
@@ -62,19 +62,10 @@ export async function submitContact(
     const result = await response.json();
 
     if (!response.ok) {
-      console.error("❌ [submitContact] Error:", result.error);
-      return {
-        data: null,
-        error: result.error,
-      };
+      return { data: null, error: result.error };
     }
-
-    console.log("✅ [submitContact] Success! ID:", result.data?.id);
-    return {
-      data: result.data,
-    };
-  } catch (error) {
-    console.error("❌ [submitContact] Network Error:", error);
+    return { data: result.data };
+  } catch {
     return {
       data: null,
       error: {
@@ -85,4 +76,3 @@ export async function submitContact(
     };
   }
 }
-
